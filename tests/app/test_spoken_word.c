@@ -109,6 +109,29 @@ static void jumping_past_the_end_starts_the_next_chapter(void)
     CHECK(path_is(fake_hal_audio_playing_path(), SPOKEN_CHAPTER_TWO_PATH));
 }
 
+static void a_finished_book_does_not_roll_into_the_next_book(void)
+{
+    start();
+    play(SPOKEN_LOOSE_BOOK_PATH, true);
+    CHECK(fake_hal_audio_queued_path() == NULL);
+    fake_hal_audio_finish_track();
+    player_update(&player, 1000);
+    CHECK_EQUAL(1, fake_hal_audio_play_count());
+    CHECK(path_is(fake_hal_audio_playing_path(), SPOKEN_LOOSE_BOOK_PATH));
+    CHECK(player_status(&player).state == PLAYER_IDLE);
+}
+
+static void jumping_past_the_end_of_a_book_stops_there(void)
+{
+    start();
+    play(SPOKEN_LOOSE_BOOK_PATH, true);
+    fake_hal_audio_set_position(SPOKEN_CHAPTERED_BOOK_MS - 10000);
+    player_skip(&player, 1);
+    CHECK_EQUAL(1, fake_hal_audio_play_count());
+    CHECK(path_is(fake_hal_audio_playing_path(), SPOKEN_LOOSE_BOOK_PATH));
+    CHECK_EQUAL(SPOKEN_CHAPTERED_BOOK_MS, fake_hal_audio_last_seek());
+}
+
 static uint8_t book_file[512];
 static const Mp4BookChapter BOOK_CHAPTERS[] = {
     {0, "Part 1"}, {200000, "Part 2"}, {400000, "Part 3"}};
@@ -532,6 +555,8 @@ int main(void)
         TEST_CASE(books_play_in_order_even_with_shuffle_on),
         TEST_CASE(holding_volume_jumps_within_a_chapter),
         TEST_CASE(jumping_past_the_end_starts_the_next_chapter),
+        TEST_CASE(a_finished_book_does_not_roll_into_the_next_book),
+        TEST_CASE(jumping_past_the_end_of_a_book_stops_there),
         TEST_CASE(music_still_skips_tracks),
         TEST_CASE(a_chapter_resumes_where_it_stopped),
         TEST_CASE(the_bookmark_is_saved_to_the_card),

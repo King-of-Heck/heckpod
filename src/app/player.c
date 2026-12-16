@@ -82,13 +82,45 @@ static bool upcoming_track(Player *player, PlayQueueCursor *cursor, uint16_t *tr
            play_queue_track_at(&player->queue, *cursor, track);
 }
 
+static bool book_path(const Player *player, uint16_t track, char *path)
+{
+    return track_path(player, track, path, PLAYER_PATH_CAPACITY) &&
+           spoken_kind_of(path) == SPOKEN_AUDIOBOOK;
+}
+
+static bool leaves_book(const Player *player, uint16_t next)
+{
+    char current[PLAYER_PATH_CAPACITY];
+    char path[PLAYER_PATH_CAPACITY];
+    if (!player->has_track || !book_path(player, player->track, current)) {
+        return false;
+    }
+    return !book_path(player, next, path) ||
+           spoken_bookmark_key(path) != spoken_bookmark_key(current);
+}
+
+static bool book_ends_here(Player *player)
+{
+    char current[PLAYER_PATH_CAPACITY];
+    PlayQueueCursor upcoming = player->queue.cursor;
+    PlayerNextSource source = player->next_source;
+    uint16_t track = 0;
+    bool any = upcoming_track(player, &upcoming, &track);
+    player->next_source = source;
+    if (any) {
+        return leaves_book(player, track);
+    }
+    return player->has_track && book_path(player, player->track, current);
+}
+
 static void queue_upcoming(Player *player)
 {
     char path[PLAYER_PATH_CAPACITY];
     PlayQueueCursor upcoming = player->queue.cursor;
     uint16_t track = 0;
-    player->has_next =
-        upcoming_track(player, &upcoming, &track) && track_path(player, track, path, sizeof path);
+    player->has_next = upcoming_track(player, &upcoming, &track) &&
+                       !leaves_book(player, track) &&
+                       track_path(player, track, path, sizeof path);
     if (!player->has_next) {
         hal_audio_queue_next(NULL, 0);
         return;
@@ -343,7 +375,11 @@ void player_jump(Player *player, int32_t delta_ms)
     }
     uint32_t target = position + (uint32_t)delta_ms;
     if (duration > 0 && target >= duration) {
-        move_and_start(player, 1, player->repeat != REPEAT_OFF);
+        if (book_ends_here(player)) {
+            player_seek(player, duration);
+        } else {
+            move_and_start(player, 1, player->repeat != REPEAT_OFF);
+        }
         return;
     }
     player_seek(player, target);
