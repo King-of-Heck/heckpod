@@ -9,6 +9,7 @@
 #include "hal/audio.h"
 #include "hal/storage.h"
 #include "hal/system.h"
+#include "recent_spots_screen.h"
 #include "settings/settings.h"
 #include "theme_store.h"
 #include "ui/backdrop.h"
@@ -244,7 +245,9 @@ NowPlayingCommand now_playing_command_with(KeyEvent event, bool scrubbing,
     case KEY_MENU:
         return controls.menu_skips
                    ? by_gesture(event.gesture, NOW_PLAYING_NEXT, NOW_PLAYING_UP_NEXT)
-                   : by_gesture(event.gesture, NOW_PLAYING_UP_NEXT, NOW_PLAYING_EQUALIZER);
+                   : by_gesture(event.gesture, NOW_PLAYING_UP_NEXT,
+                                controls.in_book ? NOW_PLAYING_RECENT_SPOTS
+                                                 : NOW_PLAYING_EQUALIZER);
     case KEY_POWER:
         return NOW_PLAYING_NONE;
     }
@@ -378,6 +381,10 @@ static ScreenAction run_command(NowPlayingScreen *now_playing, NowPlayingCommand
     case NOW_PLAYING_UP_NEXT:
         return now_playing->config.up_next != NULL ? screen_action_push(now_playing->config.up_next)
                                                    : screen_action_none();
+    case NOW_PLAYING_RECENT_SPOTS:
+        return now_playing->config.recent_spots != NULL
+                   ? screen_action_push(now_playing->config.recent_spots)
+                   : screen_action_none();
     case NOW_PLAYING_EQUALIZER:
         return now_playing->config.equalizer != NULL
                    ? screen_action_push(now_playing->config.equalizer)
@@ -503,6 +510,8 @@ static ScreenAction handle_key(void *context, KeyEvent event, uint32_t now_ms)
     NowPlayingControls controls = now_playing_controls_of(now_playing->config.options);
     controls.volume_shown = now_playing->feedback == NOW_PLAYING_FEEDBACK_VOLUME &&
                             now_ms - now_playing->feedback_started_ms < NOW_PLAYING_VOLUME_HOLD_MS;
+    controls.in_book = now_playing->config.recent_spots != NULL &&
+                       recent_spots_in_book(now_playing->config.library, now_playing->status);
     now_playing->now_ms = now_ms;
     NowPlayingCommand command = now_playing_command_with(event, now_playing->scrubbing, controls);
     if (now_playing->scrubbing) {

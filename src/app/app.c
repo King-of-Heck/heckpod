@@ -522,7 +522,8 @@ static bool opens_settings(KeyEvent event)
 
 static ScreenAction now_playing_action(void)
 {
-    return top_screen() == &app.screens.up_next.screen
+    return top_screen() == &app.screens.up_next.screen ||
+                   top_screen() == &app.screens.recent_spots.screen
                ? screen_action_pop()
                : screen_action_push(&app.screens.now_playing.screen);
 }

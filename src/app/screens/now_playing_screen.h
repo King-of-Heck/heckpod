@@ -43,13 +43,15 @@ typedef enum NowPlayingCommand {
     NOW_PLAYING_UP_NEXT,
     NOW_PLAYING_EQUALIZER,
     NOW_PLAYING_SEEK_FORWARD,
-    NOW_PLAYING_SEEK_BACK
+    NOW_PLAYING_SEEK_BACK,
+    NOW_PLAYING_RECENT_SPOTS
 } NowPlayingCommand;
 
 typedef struct NowPlayingControls {
     uint8_t rocker;
     bool menu_skips;
     bool volume_shown;
+    bool in_book;
 } NowPlayingControls;
 
 enum {
@@ -68,6 +70,7 @@ typedef struct NowPlayingConfig {
     CoverCache *covers;
     Screen *up_next;
     Screen *equalizer;
+    Screen *recent_spots;
     const uint8_t *options;
 } NowPlayingConfig;
 

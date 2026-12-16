@@ -8,9 +8,10 @@
 #include "library/library_browse.h"
 #include "mp4_book.h"
 #include "player.h"
-#include "settings_store.h"
 #include "screens/now_playing_screen.h"
+#include "screens/recent_spots_screen.h"
 #include "settings/settings.h"
+#include "settings_store.h"
 #include "spoken_library.h"
 #include "spoken_store.h"
 #include "theme_store.h"
@@ -130,6 +131,168 @@ static void jumping_past_the_end_of_a_book_stops_there(void)
     CHECK_EQUAL(1, fake_hal_audio_play_count());
     CHECK(path_is(fake_hal_audio_playing_path(), SPOKEN_LOOSE_BOOK_PATH));
     CHECK_EQUAL(SPOKEN_CHAPTERED_BOOK_MS, fake_hal_audio_last_seek());
+}
+
+static uint16_t crumbs_here(Crumb *found)
+{
+    return spoken_store_crumbs(&store, player_status(&player).track, found, CRUMBS_PER_BOOK);
+}
+
+static void listen_until(uint32_t position_ms)
+{
+    fake_hal_audio_set_position(position_ms);
+    follow(position_ms);
+}
+
+static void pausing_a_book_leaves_a_crumb(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    player_toggle_pause(&player);
+    follow(MIDWAY_MS + 10);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(1, crumbs_here(found));
+    CHECK_EQUAL(MIDWAY_MS, found[0].position_ms);
+    CHECK_EQUAL(0, found[0].chapter);
+}
+
+static void a_big_jump_leaves_a_crumb_where_you_were(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    fake_hal_audio_set_position(MIDWAY_MS + 4 * CRUMB_NEAR_MS);
+    follow(MIDWAY_MS + 100);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(1, crumbs_here(found));
+    CHECK_EQUAL(MIDWAY_MS, found[0].position_ms);
+}
+
+static void listening_and_small_jumps_leave_no_crumbs(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    fake_hal_audio_set_position(MIDWAY_MS + 100 + SPOKEN_JUMP_FORWARD_MS);
+    follow(MIDWAY_MS + 100);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(0, crumbs_here(found));
+}
+
+static void leaving_a_chapter_midway_leaves_a_crumb(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    play(SPOKEN_CHAPTER_THREE_PATH, true);
+    follow(MIDWAY_MS + 100);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(1, crumbs_here(found));
+    CHECK_EQUAL(MIDWAY_MS, found[0].position_ms);
+    CHECK_EQUAL(spoken_track_key(SPOKEN_CHAPTER_ONE_PATH), found[0].track_key);
+}
+
+static void podcasts_leave_no_crumbs(void)
+{
+    start();
+    play(SPOKEN_EPISODE_A_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    player_toggle_pause(&player);
+    follow(MIDWAY_MS + 10);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(0, crumbs_here(found));
+}
+
+static void crumbs_are_kept_on_the_card(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    player_toggle_pause(&player);
+    spoken_store_flush(&store, player_status(&player), MIDWAY_MS + 10);
+    spoken_store_load(&store, library);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(1, crumbs_here(found));
+    CHECK_EQUAL(MIDWAY_MS, found[0].position_ms);
+}
+
+static void going_to_a_crumb_in_another_chapter_plays_it_there(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    play(SPOKEN_CHAPTER_THREE_PATH, true);
+    follow(MIDWAY_MS + 100);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(1, crumbs_here(found));
+    CHECK(spoken_store_go_to(&store, &player, found[0]));
+    CHECK(path_is(fake_hal_audio_playing_path(), SPOKEN_CHAPTER_ONE_PATH));
+    CHECK_EQUAL(MIDWAY_MS, fake_hal_audio_last_seek());
+}
+
+static void going_to_a_crumb_in_this_chapter_seeks(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    player_toggle_pause(&player);
+    follow(MIDWAY_MS + 10);
+    player_toggle_pause(&player);
+    listen_until(MIDWAY_MS + 200000);
+    Crumb found[CRUMBS_PER_BOOK];
+    CHECK_EQUAL(1, crumbs_here(found));
+    int plays = fake_hal_audio_play_count();
+    CHECK(spoken_store_go_to(&store, &player, found[0]));
+    CHECK_EQUAL(plays, fake_hal_audio_play_count());
+    CHECK_EQUAL(MIDWAY_MS, fake_hal_audio_last_seek());
+}
+
+static RecentSpotsScreen spots_screen;
+
+static Screen *open_recent_spots(void)
+{
+    RecentSpotsConfig config = {
+        .library = library, .theme = &DEFAULT_THEME, .player = &player, .spoken = &store};
+    Screen *screen = recent_spots_screen_init(&spots_screen, config);
+    screen->enter(screen->context, 0);
+    return screen;
+}
+
+static void recent_spots_lists_the_books_spots_and_goes_to_one(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    listen_until(MIDWAY_MS);
+    play(SPOKEN_CHAPTER_THREE_PATH, true);
+    follow(MIDWAY_MS + 100);
+    Screen *screen = open_recent_spots();
+    CHECK_EQUAL(1, spots_screen.count);
+    CHECK_EQUAL(0, strcmp("2:03", spots_screen.model.label(&spots_screen, 0)));
+    CHECK_EQUAL(0, strcmp("Chapter 1 of 3", spots_screen.model.detail(&spots_screen, 0)));
+    ScreenAction action = screen->handle_key(
+        screen->context, (KeyEvent){.key = KEY_PLAY, .gesture = KEY_GESTURE_PRESS}, 0);
+    CHECK_EQUAL(SCREEN_ACTION_POP, action.type);
+    CHECK(path_is(fake_hal_audio_playing_path(), SPOKEN_CHAPTER_ONE_PATH));
+    CHECK_EQUAL(MIDWAY_MS, fake_hal_audio_last_seek());
+}
+
+static void recent_spots_is_empty_for_a_new_book(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    follow(0);
+    open_recent_spots();
+    CHECK_EQUAL(0, spots_screen.count);
 }
 
 static uint8_t book_file[512];
@@ -578,6 +741,19 @@ static void turning_round_mid_hold_starts_slow_again(void)
     CHECK_EQUAL(before - 15000u, face_screen.scrub_position_ms);
 }
 
+static void holding_menu_in_a_book_opens_recent_spots_on_the_face(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    show_a_face_at(MIDWAY_MS);
+    face_screen.config.recent_spots = &spots_screen.screen;
+    ScreenAction action = face_screen.screen.handle_key(
+        face_screen.screen.context, (KeyEvent){.key = KEY_MENU, .gesture = KEY_GESTURE_LONG_PRESS},
+        0);
+    CHECK_EQUAL(SCREEN_ACTION_PUSH, action.type);
+    CHECK(action.target == &spots_screen.screen);
+}
+
 static void a_paused_face_asks_for_no_frame(void)
 {
     start();
@@ -599,6 +775,16 @@ int main(void)
         TEST_CASE(jumping_past_the_end_starts_the_next_chapter),
         TEST_CASE(a_finished_book_does_not_roll_into_the_next_book),
         TEST_CASE(jumping_past_the_end_of_a_book_stops_there),
+        TEST_CASE(pausing_a_book_leaves_a_crumb),
+        TEST_CASE(a_big_jump_leaves_a_crumb_where_you_were),
+        TEST_CASE(listening_and_small_jumps_leave_no_crumbs),
+        TEST_CASE(leaving_a_chapter_midway_leaves_a_crumb),
+        TEST_CASE(podcasts_leave_no_crumbs),
+        TEST_CASE(crumbs_are_kept_on_the_card),
+        TEST_CASE(going_to_a_crumb_in_another_chapter_plays_it_there),
+        TEST_CASE(going_to_a_crumb_in_this_chapter_seeks),
+        TEST_CASE(recent_spots_lists_the_books_spots_and_goes_to_one),
+        TEST_CASE(recent_spots_is_empty_for_a_new_book),
         TEST_CASE(music_still_skips_tracks),
         TEST_CASE(a_chapter_resumes_where_it_stopped),
         TEST_CASE(the_bookmark_is_saved_to_the_card),
@@ -627,6 +813,7 @@ int main(void)
         TEST_CASE(a_paused_face_asks_for_no_frame),
         TEST_CASE(holding_to_seek_speeds_up_and_a_tap_starts_slow_again),
         TEST_CASE(turning_round_mid_hold_starts_slow_again),
+        TEST_CASE(holding_menu_in_a_book_opens_recent_spots_on_the_face),
     };
     int result = test_run_all(cases, TEST_CASE_COUNT(cases));
     spoken_library_close(&spoken);

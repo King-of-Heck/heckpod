@@ -295,6 +295,13 @@ ECHO_STARTUP_CODE Screen *app_screens_init(AppScreens *screens, AppScreensContex
     EqualizerConfig equalizer = {
         .store = context.equalizer, .toast = context.toast, .theme = theme};
     now_playing.equalizer = equalizer_screen_init(&screens->equalizer, equalizer);
+    RecentSpotsConfig recent_spots = {.library = &context.store->library,
+                                      .theme = theme,
+                                      .player = context.player,
+                                      .spoken = context.spoken};
+    now_playing.recent_spots = context.spoken != NULL
+                                   ? recent_spots_screen_init(&screens->recent_spots, recent_spots)
+                                   : NULL;
     message_screen_init(&screens->no_library, no_library);
     bluetooth_screen_init(&screens->bluetooth, context.bluetooth, theme);
     now_playing_screen_init(&screens->now_playing, now_playing);

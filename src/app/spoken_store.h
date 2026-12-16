@@ -7,20 +7,26 @@
 #include "library/library.h"
 #include "library/library_browse.h"
 #include "playback/bookmarks.h"
+#include "playback/crumbs.h"
 #include "playback/spoken.h"
 #include "player.h"
 
 extern const char SPOKEN_STORE_PATH[];
+extern const char SPOKEN_CRUMBS_PATH[];
 
 enum {
     SPOKEN_PUT_INTERVAL_MS = 5000,
-    SPOKEN_SAVE_INTERVAL_MS = 30000
+    SPOKEN_SAVE_INTERVAL_MS = 30000,
+    SPOKEN_CRUMB_JUMP_MS = 60000
 };
 
 typedef struct SpokenFollow {
     bool known;
     bool active;
     bool embedded;
+    bool audiobook;
+    bool placed;
+    uint32_t placed_ms;
     uint16_t track;
     uint32_t duration_ms;
     Bookmark bookmark;
@@ -51,3 +57,6 @@ bool spoken_store_track(const SpokenStore *store, uint16_t track, Bookmark *book
 bool spoken_store_book(const SpokenStore *store, uint16_t folder, Bookmark *bookmark);
 uint16_t spoken_store_resume_chapter(const SpokenStore *store, uint16_t folder);
 bool spoken_store_describe(const SpokenStore *store, SpokenRow row);
+uint16_t spoken_store_crumbs(const SpokenStore *store, uint16_t track, Crumb *found,
+                             uint16_t capacity);
+bool spoken_store_go_to(const SpokenStore *store, Player *player, Crumb crumb);
