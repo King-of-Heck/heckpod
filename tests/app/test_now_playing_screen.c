@@ -87,6 +87,17 @@ static void the_seek_target_stays_inside_the_track(void)
     CHECK_EQUAL(200000, now_playing_scrub_target(198000, 200000, NOW_PLAYING_SCRUB_FAST_STEP_MS));
 }
 
+static void holding_to_seek_takes_bigger_steps_the_longer_it_is_held(void)
+{
+    uint32_t stage = NOW_PLAYING_SCRUB_STAGE_REPEATS;
+    CHECK_EQUAL(15000, now_playing_scrub_fast_step(0));
+    CHECK_EQUAL(15000, now_playing_scrub_fast_step(stage - 1));
+    CHECK_EQUAL(60000, now_playing_scrub_fast_step(stage));
+    CHECK_EQUAL(300000, now_playing_scrub_fast_step(2 * stage));
+    CHECK_EQUAL(900000, now_playing_scrub_fast_step(3 * stage));
+    CHECK_EQUAL(900000, now_playing_scrub_fast_step(UINT32_MAX));
+}
+
 static void menu_opens_up_next_and_holding_it_opens_the_equalizer(void)
 {
     CHECK_EQUAL(NOW_PLAYING_UP_NEXT, command(KEY_MENU, KEY_GESTURE_PRESS));
@@ -283,6 +294,7 @@ int main(void)
         TEST_CASE(while_seeking_volume_keys_move_the_target),
         TEST_CASE(while_seeking_play_commits_and_back_cancels),
         TEST_CASE(the_seek_target_stays_inside_the_track),
+        TEST_CASE(holding_to_seek_takes_bigger_steps_the_longer_it_is_held),
         TEST_CASE(menu_opens_up_next_and_holding_it_opens_the_equalizer),
         TEST_CASE(back_leaves_and_a_long_back_goes_home),
         TEST_CASE(power_is_left_to_the_system),

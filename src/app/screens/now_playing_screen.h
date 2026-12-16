@@ -55,6 +55,7 @@ typedef struct NowPlayingControls {
 enum {
     NOW_PLAYING_SCRUB_STEP_MS = 5000,
     NOW_PLAYING_SCRUB_FAST_STEP_MS = 15000,
+    NOW_PLAYING_SCRUB_STAGE_REPEATS = 16,
     NOW_PLAYING_VOLUME_FEEDBACK_MS = 1500,
     NOW_PLAYING_VOLUME_HOLD_MS = 2500,
     NOW_PLAYING_BADGE_MS = 700
@@ -88,6 +89,8 @@ typedef struct NowPlayingScreen {
     PlayerStatus status;
     bool scrubbing;
     uint32_t scrub_position_ms;
+    uint32_t scrub_held;
+    Key scrub_key;
     bool has_text;
     uint16_t text_track;
     uint16_t album_index;
@@ -106,6 +109,7 @@ NowPlayingCommand now_playing_command_with(KeyEvent event, bool scrubbing,
                                            NowPlayingControls controls);
 NowPlayingControls now_playing_controls_of(const uint8_t *options);
 uint32_t now_playing_scrub_target(uint32_t position_ms, uint32_t duration_ms, int32_t delta_ms);
+int32_t now_playing_scrub_fast_step(uint32_t held);
 const char *now_playing_codec_name(HalAudioCodec codec);
 void now_playing_stream_text(HalAudioFormat format, char *buffer, size_t capacity);
 void now_playing_append_speed(StringBuilder *builder, uint16_t speed_q8);

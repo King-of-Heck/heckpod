@@ -536,6 +536,48 @@ static void a_playing_face_asks_for_the_next_tick_of_the_position(void)
     CHECK_EQUAL(ticks_to_the_next_hundred(), frame_wait_after_drawing_the_face());
 }
 
+static void press_on_the_face(Key key, KeyGesture gesture)
+{
+    face_screen.screen.handle_key(face_screen.screen.context,
+                                  (KeyEvent){.key = key, .gesture = gesture}, 0);
+}
+
+static void holding_to_seek_speeds_up_and_a_tap_starts_slow_again(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    show_a_face_at(0);
+    press_on_the_face(KEY_PLAY, KEY_GESTURE_LONG_PRESS);
+    CHECK(face_screen.scrubbing);
+    press_on_the_face(KEY_VOLUME_UP, KEY_GESTURE_LONG_PRESS);
+    for (uint32_t index = 1; index < NOW_PLAYING_SCRUB_STAGE_REPEATS; index++) {
+        press_on_the_face(KEY_VOLUME_UP, KEY_GESTURE_REPEAT);
+    }
+    CHECK_EQUAL(NOW_PLAYING_SCRUB_STAGE_REPEATS * 15000u, face_screen.scrub_position_ms);
+    press_on_the_face(KEY_VOLUME_UP, KEY_GESTURE_REPEAT);
+    CHECK_EQUAL(NOW_PLAYING_SCRUB_STAGE_REPEATS * 15000u + 60000u, face_screen.scrub_position_ms);
+    uint32_t before = face_screen.scrub_position_ms;
+    press_on_the_face(KEY_VOLUME_DOWN, KEY_GESTURE_PRESS);
+    CHECK_EQUAL(before - NOW_PLAYING_SCRUB_STEP_MS, face_screen.scrub_position_ms);
+    press_on_the_face(KEY_VOLUME_DOWN, KEY_GESTURE_LONG_PRESS);
+    CHECK_EQUAL(before - NOW_PLAYING_SCRUB_STEP_MS - 15000u, face_screen.scrub_position_ms);
+}
+
+static void turning_round_mid_hold_starts_slow_again(void)
+{
+    start();
+    play(SPOKEN_CHAPTER_ONE_PATH, true);
+    show_a_face_at(0);
+    press_on_the_face(KEY_PLAY, KEY_GESTURE_LONG_PRESS);
+    press_on_the_face(KEY_VOLUME_UP, KEY_GESTURE_LONG_PRESS);
+    for (uint32_t index = 0; index < 2 * NOW_PLAYING_SCRUB_STAGE_REPEATS; index++) {
+        press_on_the_face(KEY_VOLUME_UP, KEY_GESTURE_REPEAT);
+    }
+    uint32_t before = face_screen.scrub_position_ms;
+    press_on_the_face(KEY_VOLUME_DOWN, KEY_GESTURE_REPEAT);
+    CHECK_EQUAL(before - 15000u, face_screen.scrub_position_ms);
+}
+
 static void a_paused_face_asks_for_no_frame(void)
 {
     start();
@@ -583,6 +625,8 @@ int main(void)
         TEST_CASE(the_speed_badge_reads_as_a_multiplier),
         TEST_CASE(a_playing_face_asks_for_the_next_tick_of_the_position),
         TEST_CASE(a_paused_face_asks_for_no_frame),
+        TEST_CASE(holding_to_seek_speeds_up_and_a_tap_starts_slow_again),
+        TEST_CASE(turning_round_mid_hold_starts_slow_again),
     };
     int result = test_run_all(cases, TEST_CASE_COUNT(cases));
     spoken_library_close(&spoken);

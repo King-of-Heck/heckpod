@@ -169,6 +169,14 @@ uint32_t now_playing_scrub_target(uint32_t position_ms, uint32_t duration_ms, in
     return target > duration_ms ? duration_ms : (uint32_t)target;
 }
 
+int32_t now_playing_scrub_fast_step(uint32_t held)
+{
+    static const int32_t STEPS_MS[] = {NOW_PLAYING_SCRUB_FAST_STEP_MS, 60000, 300000, 900000};
+    uint32_t last = (uint32_t)(sizeof STEPS_MS / sizeof STEPS_MS[0]) - 1u;
+    uint32_t stage = held / NOW_PLAYING_SCRUB_STAGE_REPEATS;
+    return STEPS_MS[stage < last ? stage : last];
+}
+
 static NowPlayingCommand scrub_command_for(KeyEvent event)
 {
     bool held = event.gesture != KEY_GESTURE_PRESS;
@@ -297,6 +305,14 @@ static void start_scrub(NowPlayingScreen *now_playing)
 {
     now_playing->scrubbing = now_playing->status.has_track;
     now_playing->scrub_position_ms = now_playing->status.position_ms;
+    now_playing->scrub_held = 0;
+}
+
+static void follow_scrub_hold(NowPlayingScreen *now_playing, KeyEvent event)
+{
+    bool continues = event.gesture == KEY_GESTURE_REPEAT && event.key == now_playing->scrub_key;
+    now_playing->scrub_held = continues ? now_playing->scrub_held + 1u : 0u;
+    now_playing->scrub_key = event.key;
 }
 
 static void commit_scrub(NowPlayingScreen *now_playing)
@@ -315,13 +331,13 @@ static ScreenAction run_scrub_command(NowPlayingScreen *now_playing, NowPlayingC
         move_scrub(now_playing, NOW_PLAYING_SCRUB_STEP_MS);
         break;
     case NOW_PLAYING_SCRUB_FORWARD_FAST:
-        move_scrub(now_playing, NOW_PLAYING_SCRUB_FAST_STEP_MS);
+        move_scrub(now_playing, now_playing_scrub_fast_step(now_playing->scrub_held));
         break;
     case NOW_PLAYING_SCRUB_BACK:
         move_scrub(now_playing, -NOW_PLAYING_SCRUB_STEP_MS);
         break;
     case NOW_PLAYING_SCRUB_BACK_FAST:
-        move_scrub(now_playing, -NOW_PLAYING_SCRUB_FAST_STEP_MS);
+        move_scrub(now_playing, -now_playing_scrub_fast_step(now_playing->scrub_held));
         break;
     case NOW_PLAYING_SCRUB_COMMIT:
         commit_scrub(now_playing);
@@ -489,6 +505,9 @@ static ScreenAction handle_key(void *context, KeyEvent event, uint32_t now_ms)
                             now_ms - now_playing->feedback_started_ms < NOW_PLAYING_VOLUME_HOLD_MS;
     now_playing->now_ms = now_ms;
     NowPlayingCommand command = now_playing_command_with(event, now_playing->scrubbing, controls);
+    if (now_playing->scrubbing) {
+        follow_scrub_hold(now_playing, event);
+    }
     ScreenAction action = run_command(now_playing, command);
     refresh(now_playing, now_ms);
     NowPlayingFeedback feedback = now_playing_feedback_for(command, now_playing->status.state);
