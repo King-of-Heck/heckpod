@@ -7,6 +7,8 @@ A personal build of [EchoPod](https://github.com/BasilSkyWalk/echopod) by BasilS
 ## What HeckPod adds
 
 - **Playback speed for audiobooks and podcasts:** Settings → Sound → Playback speed, from 0.75x to 2x without changing the pitch of voices. Music always plays at normal speed.
+- **Audiobooks stop at their end:** a finished book no longer rolls into the next book from its beginning. A book in several files still plays on through its own chapters.
+- **Faster scrubbing in long tracks:** holding to seek on Now Playing starts at 15 s steps and speeds up to 1, 5 and 15 minute steps the longer it is held.
 - **Now Playing faces that work with any theme:** Settings → Display → Now Playing picks Standard, Cassette, VU meters, Turntable or LCD deck separately from the theme. (EchoPod 0.13.0 made the faces themes of their own.)
 - **A Turntable that spins the album art:** the album cover sits on the record's centre label and turns at 33⅓ rpm while a track plays.
 - **A HeckPod start-up screen and Home title.**
@@ -15,7 +17,8 @@ A personal build of [EchoPod](https://github.com/BasilSkyWalk/echopod) by BasilS
 
 Firmware images are on the [Releases](https://github.com/King-of-Heck/heckpod/releases) page, each with its SHA-256 and install steps:
 
-- **HeckPod 0.13.0-h1** (latest): this branch, based on EchoPod 0.13.0.
+- **HeckPod 0.13.0-h2** (latest): this branch, based on EchoPod 0.13.0.
+- **HeckPod 0.13.0-h1:** the same without the audiobook end and scrubbing changes.
 - **HeckPod 0.12.0-h1:** EchoPod 0.12.0 with the start-up screen only.
 
 Installing is the same as for EchoPod: copy `HIFIEC90.IMG` to the player's internal storage and restart it (`docs/user-guide.md`, Install).
