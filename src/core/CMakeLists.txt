@@ -21,7 +21,7 @@ target_link_libraries(echo_core PRIVATE echo_options echo_lto)
 if(NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(echo_core PRIVATE ECHO_BUILTIN_ENGLISH)
 endif()
-set_source_files_properties(i18n.c string_builder.c format.c key_tracker.c low_battery.c permutation.c power_policy.c wall_clock.c PROPERTIES COMPILE_OPTIONS "$<$<BOOL:${CMAKE_CROSSCOMPILING}>:-Os>")
+set_source_files_properties(deadline.c draw_profile.c frame_stats.c random.c volume_path.c i18n.c string_builder.c format.c key_tracker.c low_battery.c permutation.c power_policy.c wall_clock.c PROPERTIES COMPILE_OPTIONS "$<$<BOOL:${CMAKE_CROSSCOMPILING}>:-Os>")
 
 if(CMAKE_CROSSCOMPILING)
     add_library(echo_core_plain STATIC ${ECHO_CORE_SOURCES})

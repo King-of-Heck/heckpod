@@ -88,29 +88,25 @@ static bool book_path(const Player *player, uint16_t track, char *path)
            spoken_kind_of(path) == SPOKEN_AUDIOBOOK;
 }
 
-static bool leaves_book(const Player *player, uint16_t next)
+static bool leaves_book(const Player *player, bool any, uint16_t next)
 {
     char current[PLAYER_PATH_CAPACITY];
     char path[PLAYER_PATH_CAPACITY];
     if (!player->has_track || !book_path(player, player->track, current)) {
         return false;
     }
-    return !book_path(player, next, path) ||
+    return !any || !book_path(player, next, path) ||
            spoken_bookmark_key(path) != spoken_bookmark_key(current);
 }
 
 static bool book_ends_here(Player *player)
 {
-    char current[PLAYER_PATH_CAPACITY];
     PlayQueueCursor upcoming = player->queue.cursor;
     PlayerNextSource source = player->next_source;
     uint16_t track = 0;
     bool any = upcoming_track(player, &upcoming, &track);
     player->next_source = source;
-    if (any) {
-        return leaves_book(player, track);
-    }
-    return player->has_track && book_path(player, player->track, current);
+    return leaves_book(player, any, track);
 }
 
 static void queue_upcoming(Player *player)
@@ -119,7 +115,7 @@ static void queue_upcoming(Player *player)
     PlayQueueCursor upcoming = player->queue.cursor;
     uint16_t track = 0;
     player->has_next = upcoming_track(player, &upcoming, &track) &&
-                       !leaves_book(player, track) &&
+                       !leaves_book(player, true, track) &&
                        track_path(player, track, path, sizeof path);
     if (!player->has_next) {
         hal_audio_queue_next(NULL, 0);
