@@ -7,7 +7,6 @@
 #include "hal/storage.h"
 
 const char SPOKEN_STORE_PATH[] = "/.echo/bookmarks.bin";
-const char SPOKEN_CRUMBS_PATH[] = "/.echo/crumbs.bin";
 
 enum {
     TIME_CAPACITY = 16
@@ -29,28 +28,6 @@ static bool read_bookmarks(uint8_t *bytes, uint32_t *length)
     bool read = hal_file_read(file, 0, bytes, *length);
     hal_file_close(&file);
     return read;
-}
-
-static void read_crumbs(Crumbs *crumbs)
-{
-    uint8_t bytes[CRUMBS_FILE_CAPACITY];
-    HalFile file;
-    bool read = false;
-    if (hal_file_open(&file, SPOKEN_CRUMBS_PATH)) {
-        uint32_t length = file.size < CRUMBS_FILE_CAPACITY ? file.size : CRUMBS_FILE_CAPACITY;
-        read = hal_file_read(file, 0, bytes, length) && crumbs_decode(bytes, length, crumbs);
-        hal_file_close(&file);
-    }
-    if (!read) {
-        crumbs_clear(crumbs);
-    }
-}
-
-static void write_crumbs(const Crumbs *crumbs)
-{
-    uint8_t bytes[CRUMBS_FILE_CAPACITY];
-    uint32_t length = crumbs_encode(crumbs, bytes);
-    (void)hal_file_write(SPOKEN_CRUMBS_PATH, bytes, length);
 }
 
 ECHO_STARTUP_CODE void spoken_store_load(SpokenStore *store, const Library *library)
@@ -77,22 +54,6 @@ static void save(SpokenStore *store, uint32_t now_ms)
     store->last_save_ms = now_ms;
 }
 
-static void drop_crumb(SpokenStore *store, uint32_t position_ms)
-{
-    const SpokenFollow *follow = &store->follow;
-    if (!follow->audiobook || position_ms < CRUMB_NEAR_MS ||
-        spoken_near_end(position_ms, follow->duration_ms)) {
-        return;
-    }
-    Crumbs crumbs;
-    read_crumbs(&crumbs);
-    crumbs_put(&crumbs, (Crumb){.book_key = follow->bookmark.key,
-                                .track_key = follow->bookmark.track_key,
-                                .position_ms = position_ms,
-                                .chapter = follow->bookmark.chapter});
-    write_crumbs(&crumbs);
-}
-
 static void put(SpokenStore *store, Bookmark bookmark, uint32_t now_ms)
 {
     bookmarks_put(&store->bookmarks, bookmark);
@@ -103,7 +64,6 @@ static void put(SpokenStore *store, Bookmark bookmark, uint32_t now_ms)
 static void leave(SpokenStore *store, uint32_t now_ms)
 {
     Bookmark bookmark = store->follow.bookmark;
-    drop_crumb(store, bookmark.position_ms);
     if (spoken_near_end(bookmark.position_ms, store->follow.duration_ms)) {
         bookmark.flags = BOOKMARK_FINISHED;
         bookmark.position_ms = 0;
@@ -132,44 +92,14 @@ static void begin(SpokenStore *store, uint16_t track)
     }
     spoken_chapter_of(store->library, track, &chapter);
     store->follow.embedded = record.chapters > 0 && single_file_book(store, &record, path);
-    store->follow.audiobook = spoken_kind_of(path) == SPOKEN_AUDIOBOOK;
     store->follow.active = true;
     store->follow.duration_ms = record.duration_ms;
     store->follow.bookmark = (Bookmark){
         .key = spoken_bookmark_key(path), .track_key = spoken_track_key(path), .chapter = chapter};
 }
 
-static uint32_t expected_position(const SpokenStore *store, PlayerStatus status, uint32_t now_ms)
-{
-    uint32_t placed = store->follow.bookmark.position_ms;
-    if (store->last_state != PLAYER_PLAYING) {
-        return placed;
-    }
-    uint64_t heard = (uint64_t)(now_ms - store->follow.placed_ms) * status.speed_q8 / 256u;
-    return placed + (uint32_t)heard;
-}
-
-static void notice_moves(SpokenStore *store, PlayerStatus status, uint32_t now_ms)
-{
-    if (!store->follow.placed) {
-        return;
-    }
-    uint32_t expected = expected_position(store, status, now_ms);
-    uint32_t gap = status.position_ms > expected ? status.position_ms - expected
-                                                 : expected - status.position_ms;
-    if (gap > SPOKEN_CRUMB_JUMP_MS) {
-        drop_crumb(store, store->follow.bookmark.position_ms);
-    }
-    if (status.state == PLAYER_PAUSED && store->last_state == PLAYER_PLAYING) {
-        drop_crumb(store, status.position_ms);
-    }
-}
-
 static void record(SpokenStore *store, PlayerStatus status, uint32_t now_ms)
 {
-    notice_moves(store, status, now_ms);
-    store->follow.placed = true;
-    store->follow.placed_ms = now_ms;
     store->follow.bookmark.position_ms = status.position_ms;
     store->follow.bookmark.flags = 0;
     if (store->follow.embedded) {
@@ -388,68 +318,5 @@ bool spoken_store_describe(const SpokenStore *store, SpokenRow row)
     }
     StringBuilder out = string_builder_make(row.detail, row.capacity);
     string_builder_append(&out, detail);
-    return true;
-}
-
-uint16_t spoken_store_crumbs(const SpokenStore *store, uint16_t track, Crumb *found,
-                             uint16_t capacity)
-{
-    LibraryTrack record;
-    char path[PLAYER_PATH_CAPACITY];
-    if (!track_path(store->library, track, &record, path) ||
-        spoken_kind_of(path) != SPOKEN_AUDIOBOOK) {
-        return 0;
-    }
-    Crumbs crumbs;
-    read_crumbs(&crumbs);
-    return crumbs_for_book(&crumbs, spoken_bookmark_key(path), found, capacity);
-}
-
-static bool crumb_track(const SpokenStore *store, uint16_t folder, Crumb crumb, uint16_t *chapter)
-{
-    LibraryFolder record;
-    if (chapter_matches(store, folder, crumb.chapter, crumb.track_key)) {
-        *chapter = crumb.chapter;
-        return true;
-    }
-    if (!library_read_folder(store->library, folder, &record)) {
-        return false;
-    }
-    for (uint16_t index = 0; index < record.track_count; index++) {
-        if (chapter_matches(store, folder, index, crumb.track_key)) {
-            *chapter = index;
-            return true;
-        }
-    }
-    return false;
-}
-
-bool spoken_store_go_to(const SpokenStore *store, Player *player, Crumb crumb)
-{
-    PlayerStatus status = player_status(player);
-    LibraryTrack record;
-    LibraryFolder folder;
-    char path[PLAYER_PATH_CAPACITY];
-    uint16_t chapter = 0;
-    BrowseQuery source = browse_root_query(BROWSE_FOLDER);
-    if (!status.has_track || !track_path(store->library, status.track, &record, path)) {
-        return false;
-    }
-    if (spoken_track_key(path) == crumb.track_key) {
-        player_seek(player, crumb.position_ms);
-        return true;
-    }
-    if (!crumb_track(store, record.folder, crumb, &chapter) ||
-        !library_read_folder(store->library, record.folder, &folder) ||
-        !browse_child(source, (BrowseItem){.kind = BROWSE_ITEM_FOLDER, .index = record.folder},
-                      &source)) {
-        return false;
-    }
-    PlayerListStart start = {
-        .source = source, .position = (uint32_t)folder.subfolder_count + chapter, .in_order = true};
-    if (!player_play_from(player, start)) {
-        return false;
-    }
-    player_seek(player, crumb.position_ms);
     return true;
 }

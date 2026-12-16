@@ -1,6 +1,5 @@
 add_library(echo_playback STATIC
     bookmarks.c
-    crumbs.c
     lyrics.c
     play_queue.c
     resume_state.c

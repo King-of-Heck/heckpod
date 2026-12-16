@@ -118,7 +118,8 @@ static void queue_upcoming(Player *player)
     char path[PLAYER_PATH_CAPACITY];
     PlayQueueCursor upcoming = player->queue.cursor;
     uint16_t track = 0;
-    player->has_next = upcoming_track(player, &upcoming, &track) && !leaves_book(player, track) &&
+    player->has_next = upcoming_track(player, &upcoming, &track) &&
+                       !leaves_book(player, track) &&
                        track_path(player, track, path, sizeof path);
     if (!player->has_next) {
         hal_audio_queue_next(NULL, 0);

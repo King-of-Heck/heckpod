@@ -16,7 +16,6 @@
 #include "screens/date_time_screen.h"
 #include "screens/equalizer_screen.h"
 #include "screens/now_playing_screen.h"
-#include "screens/recent_spots_screen.h"
 #include "screens/test_pattern_screen.h"
 #include "screens/up_next_screen.h"
 #include "settings/settings.h"
@@ -73,7 +72,6 @@ typedef struct AppScreens {
     BrowsePool browse;
     NowPlayingScreen now_playing;
     UpNextScreen up_next;
-    RecentSpotsScreen recent_spots;
     CoverFlowScreen cover_flow;
     BrowseEntry browse_entries[MUSIC_ITEM_COUNT];
     BrowseEntry shelf_entries[SHELF_COUNT];

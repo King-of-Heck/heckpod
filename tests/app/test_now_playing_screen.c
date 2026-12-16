@@ -98,19 +98,6 @@ static void holding_to_seek_takes_bigger_steps_the_longer_it_is_held(void)
     CHECK_EQUAL(900000, now_playing_scrub_fast_step(UINT32_MAX));
 }
 
-static void holding_menu_in_a_book_opens_recent_spots(void)
-{
-    KeyEvent hold = {.key = KEY_MENU, .gesture = KEY_GESTURE_LONG_PRESS};
-    KeyEvent tap = {.key = KEY_MENU, .gesture = KEY_GESTURE_PRESS};
-    NowPlayingControls book = {.in_book = true};
-    CHECK_EQUAL(NOW_PLAYING_RECENT_SPOTS, now_playing_command_with(hold, false, book));
-    CHECK_EQUAL(NOW_PLAYING_UP_NEXT, now_playing_command_with(tap, false, book));
-    CHECK_EQUAL(NOW_PLAYING_EQUALIZER,
-                now_playing_command_with(hold, false, (NowPlayingControls){0}));
-    NowPlayingControls skipping = {.in_book = true, .menu_skips = true};
-    CHECK_EQUAL(NOW_PLAYING_UP_NEXT, now_playing_command_with(hold, false, skipping));
-}
-
 static void menu_opens_up_next_and_holding_it_opens_the_equalizer(void)
 {
     CHECK_EQUAL(NOW_PLAYING_UP_NEXT, command(KEY_MENU, KEY_GESTURE_PRESS));
@@ -308,7 +295,6 @@ int main(void)
         TEST_CASE(while_seeking_play_commits_and_back_cancels),
         TEST_CASE(the_seek_target_stays_inside_the_track),
         TEST_CASE(holding_to_seek_takes_bigger_steps_the_longer_it_is_held),
-        TEST_CASE(holding_menu_in_a_book_opens_recent_spots),
         TEST_CASE(menu_opens_up_next_and_holding_it_opens_the_equalizer),
         TEST_CASE(back_leaves_and_a_long_back_goes_home),
         TEST_CASE(power_is_left_to_the_system),

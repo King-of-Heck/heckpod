@@ -357,5 +357,3 @@ STR_SETTINGS_LIBRARY = Bibliothèque
 STR_SETTINGS_BUTTONS = Boutons
 STR_SETTINGS_SYSTEM = Système
 STR_MENU_CHAPTERS = Chapitres
-STR_MENU_RECENT_SPOTS = Passages récents
-STR_MENU_NO_RECENT_SPOTS = Aucun passage pour l'instant
